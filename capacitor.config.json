@@ -1,0 +1,12 @@
+{
+  "appId": "net.osmand.vietnam.ios",
+  "appName": "OsmAnd Vietnam",
+  "webDir": "dist",
+  "ios": {
+    "contentInset": "always",
+    "allowsLinkPreview": false,
+    "scrollEnabled": false,
+    "backgroundColor": "#0f172a",
+    "preferredContentMode": "mobile"
+  }
+}
