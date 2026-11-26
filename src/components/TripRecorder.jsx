@@ -1,10 +1,16 @@
 import React, { useState, useEffect } from "react";
-import { Circle, Square, Play, Pause, Download, Trash2, Clock, Navigation, Gauge } from "lucide-react";
+import { Square, Play, Pause, Download, Trash2, Navigation, Gauge } from "lucide-react";
 import { GPXService } from "../services/gpxService.js";
 
-export function TripRecorder({ isRecording, onToggleRecord, recordedPoints, onClearPoints }) {
+export function TripRecorder({
+  isRecording,
+  isPaused = false,
+  onTogglePause,
+  onToggleRecord,
+  recordedPoints,
+  onClearPoints
+}) {
   const [seconds, setSeconds] = useState(0);
-  const [isPaused, setIsPaused] = useState(false);
 
   useEffect(() => {
     let interval = null;
@@ -39,7 +45,7 @@ export function TripRecorder({ isRecording, onToggleRecord, recordedPoints, onCl
     const gpxStr = GPXService.exportToGPX("Hanh_trinh_OsmAnd", recordedPoints, {
       desc: `Ghi lại ${formatTimer(seconds)}, cự ly ${distanceKm.toFixed(2)} km`
     });
-    GPXService.downloadGPXFile(`OsmAnd_Track_${Date.now()}`, gpxStr);
+    GPXService.downloadGPXFile("OsmAnd_Track", gpxStr);
   };
 
   if (!isRecording && recordedPoints.length === 0) {
@@ -82,7 +88,7 @@ export function TripRecorder({ isRecording, onToggleRecord, recordedPoints, onCl
           <>
             <button 
               className="rec-action-btn"
-              onClick={() => setIsPaused(!isPaused)}
+              onClick={() => onTogglePause && onTogglePause(!isPaused)}
               title={isPaused ? "Tiếp tục ghi" : "Tạm dừng"}
             >
               {isPaused ? <Play size={16} /> : <Pause size={16} />}

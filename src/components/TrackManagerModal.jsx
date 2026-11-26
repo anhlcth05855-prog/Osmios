@@ -4,13 +4,8 @@ import {
   Upload, 
   Compass, 
   Mountain, 
-  MapPin, 
   Navigation, 
-  ArrowUpRight, 
-  ArrowDownRight, 
-  Clock, 
-  Check, 
-  FileText 
+  Check 
 } from "lucide-react";
 import { SAMPLE_GPX_TRACKS } from "../data/vietnamGeoData.js";
 import { ElevationChart } from "./ElevationChart.jsx";
@@ -62,7 +57,7 @@ export function TrackManagerModal({
         setCustomTracks(prev => [newTrack, ...prev]);
         setSelectedTrack(newTrack);
         setUploadError("");
-      } catch (err) {
+      } catch {
         setUploadError("Không thể phân tích file GPX. Vui lòng kiểm tra định dạng.");
       }
     };

@@ -2,13 +2,10 @@ import React from "react";
 import { 
   X, 
   MapPin, 
-  Plus, 
   Trash2, 
   Download, 
   Navigation, 
   RotateCw, 
-  Undo2, 
-  CheckCircle,
   HelpCircle
 } from "lucide-react";
 import { GPXService } from "../services/gpxService.js";
@@ -38,7 +35,7 @@ export function RoutePlannerModal({
     const gpxStr = GPXService.exportToGPX("Lo_trinh_ve_OsmAnd", planPoints, {
       desc: `Lộ trình vẽ thủ công, cự ly ${totalKm.toFixed(2)} km`
     });
-    GPXService.downloadGPXFile(`OsmAnd_Planned_${Date.now()}`, gpxStr);
+    GPXService.downloadGPXFile("OsmAnd_Planned", gpxStr);
   };
 
   return (

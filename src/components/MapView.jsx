@@ -42,12 +42,26 @@ export function MapView({
   const cameraMarkersRef = useRef([]);
   const hoverMarkerRef = useRef(null);
   const destMarkerRef = useRef(null);
+  const onMapClickRef = useRef(onMapClick);
+  const onUserLocationFoundRef = useRef(onUserLocationFound);
+  const onSelectPOIRef = useRef(onSelectPOI);
+  const onSelectCameraRef = useRef(onSelectCamera);
+  const onMapReadyRef = useRef(onMapReady);
+  const initialUserLocationRef = useRef(userLocation);
+
+  useEffect(() => {
+    onMapClickRef.current = onMapClick;
+    onUserLocationFoundRef.current = onUserLocationFound;
+    onSelectPOIRef.current = onSelectPOI;
+    onSelectCameraRef.current = onSelectCamera;
+    onMapReadyRef.current = onMapReady;
+  }, [onMapClick, onUserLocationFound, onSelectPOI, onSelectCamera, onMapReady]);
 
   // Khởi tạo Leaflet Map
   useEffect(() => {
     if (!mapContainerRef.current || mapInstanceRef.current) return;
 
-    const initialPos = userLocation || [21.028511, 105.854167];
+    const initialPos = initialUserLocationRef.current || [21.028511, 105.854167];
     const map = L.map(mapContainerRef.current, {
       center: initialPos,
       zoom: 15,
@@ -56,22 +70,22 @@ export function MapView({
     });
 
     mapInstanceRef.current = map;
-    if (onMapReady) onMapReady(map);
+    if (onMapReadyRef.current) onMapReadyRef.current(map);
 
     // Kích hoạt định vị thiết bị ngay khi load bản đồ
     map.locate({ setView: true, maxZoom: 16, enableHighAccuracy: true });
 
     map.on("locationfound", (e) => {
       hasAutoCenteredRef.current = true;
-      if (onUserLocationFound) {
-        onUserLocationFound([e.latlng.lat, e.latlng.lng]);
+      if (onUserLocationFoundRef.current) {
+        onUserLocationFoundRef.current([e.latlng.lat, e.latlng.lng]);
       }
     });
 
-    // Xử lý sự kiện click trên bản đồ
+    // Xử lý sự kiện click trên bản đồ (luôn dùng callback mới nhất qua ref)
     map.on("click", (e) => {
-      if (onMapClick) {
-        onMapClick({ lat: e.latlng.lat, lng: e.latlng.lng });
+      if (onMapClickRef.current) {
+        onMapClickRef.current({ lat: e.latlng.lat, lng: e.latlng.lng });
       }
     });
 
@@ -356,7 +370,7 @@ export function MapView({
         </div>
       `);
       marker.on("click", () => {
-        if (onSelectPOI) onSelectPOI(poi);
+        if (onSelectPOIRef.current) onSelectPOIRef.current(poi);
       });
       poiMarkersRef.current.push(marker);
     });
@@ -393,7 +407,7 @@ export function MapView({
         </div>
       `);
       marker.on("click", () => {
-        if (onSelectCamera) onSelectCamera(cam);
+        if (onSelectCameraRef.current) onSelectCameraRef.current(cam);
       });
       cameraMarkersRef.current.push(marker);
     });

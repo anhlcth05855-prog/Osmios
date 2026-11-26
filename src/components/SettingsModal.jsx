@@ -7,9 +7,7 @@ import {
   Activity, 
   Footprints, 
   ShieldAlert, 
-  Volume2, 
-  Camera, 
-  SlidersHorizontal 
+  Anchor 
 } from "lucide-react";
 import { VEHICLE_PROFILES } from "../constants/mapStyles.js";
 
@@ -37,6 +35,8 @@ export function SettingsModal({
       case "motorbike": return <Bike size={20} />;
       case "bicycle": return <Activity size={20} />;
       case "walking": return <Footprints size={20} />;
+      case "offroad": return <ShieldAlert size={20} />;
+      case "boat": return <Anchor size={20} />;
       default: return <Car size={20} />;
     }
   };

@@ -9,9 +9,7 @@ import {
   Activity, 
   Footprints, 
   ShieldAlert, 
-  Anchor, 
-  Compass, 
-  Clock 
+  Anchor 
 } from "lucide-react";
 import { GPXService } from "../services/gpxService.js";
 
@@ -111,6 +109,14 @@ export function BottomDestinationSheet({
           >
             <ShieldAlert size={16} />
             <span>{formatMins(times.offroad)}</span>
+          </button>
+
+          <button 
+            className={`dest-profile-pill ${vehicleProfile === "boat" ? "active" : ""}`}
+            onClick={() => onSelectProfile("boat")}
+          >
+            <Anchor size={16} />
+            <span>{formatMins(times.boat)}</span>
           </button>
         </div>
 

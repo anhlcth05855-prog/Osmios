@@ -35,7 +35,7 @@ Nếu bạn đang sử dụng máy tính Windows, dự án đã tích hợp sẵ
    git remote add origin https://github.com/<your-username>/osmand-ios.git
    git push -u origin main
    ```
-2. Vào mục **Actions** trên GitHub -> Workflow **`Build OsmAnd iOS (.ipa)`** sẽ tự động chạy trên máy ảo `macos-14` với Xcode 15.4.
+2. Vào mục **Actions** trên GitHub -> Workflow **`Build OsmAnd iOS (.ipa)`** sẽ tự động chạy trên máy ảo `macos-26` với Node.js 22 và Xcode mới nhất (hỗ trợ chuẩn Capacitor 8 SPM).
 3. Khi hoàn tất (Xanh lá), cuộn xuống mục **Artifacts** tải gói **`OsmAnd-Vietnam-iOS-IPA`** về máy tính Windows.
 4. Mở **Sideloadly** hoặc **3uTools**:
    - Cắm iPhone vào máy tính qua cáp Lightning/Type-C.

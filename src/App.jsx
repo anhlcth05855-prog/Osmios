@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { MapView } from "./components/MapView.jsx";
 import { TopHUD } from "./components/TopHUD.jsx";
 import { Speedometer } from "./components/Speedometer.jsx";
@@ -45,7 +45,9 @@ export default function App() {
   const [isSimulating, setIsSimulating] = useState(false);
   const [isVoiceMuted, setIsVoiceMuted] = useState(false);
   const [activeCamera, setActiveCamera] = useState(null);
+  const [etaClockMs, setEtaClockMs] = useState(() => Date.now());
   const simulationTimerRef = useRef(null);
+  const activeCameraRef = useRef(null);
 
   // Cấu hình Phương tiện & Tránh đường
   const [vehicleProfile, setVehicleProfile] = useState("motorbike"); // Tối ưu xe máy Việt Nam
@@ -61,6 +63,7 @@ export default function App() {
 
   // Ghi lại hành trình GPX (Trip Recording)
   const [isRecordingTrip, setIsRecordingTrip] = useState(false);
+  const [isRecordingPaused, setIsRecordingPaused] = useState(false);
   const [recordedPoints, setRecordedPoints] = useState([]);
 
   // Công cụ vẽ lộ trình (Plan Route)
@@ -96,8 +99,14 @@ export default function App() {
   const hasAutoCenteredRef = useRef(false);
   const [locationToast, setLocationToast] = useState("");
 
+  const speakGuide = useCallback((text, isWarning = false) => {
+    if (voiceEnabled && !isVoiceMuted) {
+      ttsService.speak(text, isWarning);
+    }
+  }, [voiceEnabled, isVoiceMuted]);
+
   // Hàm tự động căn giữa vào vị trí người dùng
-  const centerOnUser = (lat, lng, zoom = 16, toastText = "📍 Đã định vị vị trí hiện tại của bạn") => {
+  const centerOnUser = useCallback((lat, lng, zoom = 16, toastText = "📍 Đã định vị vị trí hiện tại của bạn") => {
     setUserLocation([lat, lng]);
     if (mapInstance) {
       mapInstance.flyTo([lat, lng], zoom, {
@@ -109,7 +118,7 @@ export default function App() {
       setLocationToast(toastText);
       setTimeout(() => setLocationToast(""), 3500);
     }
-  };
+  }, [mapInstance]);
 
   // Tự động định vị ngay khi khởi động ứng dụng
   useEffect(() => {
@@ -159,8 +168,8 @@ export default function App() {
               centerOnUser(lat, lng, 16);
             }
 
-            // Ghi nhận điểm vào track nếu đang REC
-            if (isRecordingTrip) {
+            // Ghi nhận điểm vào track nếu đang REC và không tạm dừng
+            if (isRecordingTrip && !isRecordingPaused) {
               setRecordedPoints(prev => [...prev, { lat, lng, ele: alt, time: new Date().toISOString() }]);
             }
           }
@@ -181,7 +190,16 @@ export default function App() {
         })
         .catch(() => {});
     }
-  }, [mapInstance, isRecordingTrip, isSimulating]);
+  }, [centerOnUser, isRecordingTrip, isRecordingPaused, isSimulating]);
+
+  // Cập nhật đồng hồ ETA định kỳ khi đang dẫn đường
+  useEffect(() => {
+    if (!isNavigating) return;
+    const timer = setInterval(() => {
+      setEtaClockMs(Date.now());
+    }, 30000);
+    return () => clearInterval(timer);
+  }, [isNavigating]);
 
   // Lưu Favorites vào localStorage khi thay đổi
   useEffect(() => {
@@ -201,12 +219,11 @@ export default function App() {
 
     const result = await RoutingService.calculateRoute(start, end, vehicleProfile, avoidOptions);
     setRouteData(result);
+    setEtaClockMs(Date.now());
     setIsNavigating(true);
     setCurrentStepIdx(0);
 
-    if (voiceEnabled && !isVoiceMuted) {
-      ttsService.speak(`Bắt đầu hành trình đến ${destination.name || "điểm đích"}. ${result.steps[0]?.instruction || ""}`);
-    }
+    speakGuide(`Bắt đầu hành trình đến ${destination.name || "điểm đích"}. ${result.steps[0]?.instruction || ""}`);
   };
 
   // Dừng chế độ dẫn đường
@@ -214,6 +231,8 @@ export default function App() {
     setIsNavigating(false);
     setIsSimulating(false);
     if (simulationTimerRef.current) clearInterval(simulationTimerRef.current);
+    activeCameraRef.current = null;
+    setActiveCamera(null);
     setRouteData(null);
     setTargetDestination(null);
     ttsService.stop();
@@ -239,7 +258,7 @@ export default function App() {
           clearInterval(simulationTimerRef.current);
           setIsSimulating(false);
           setCurrentSpeed(0);
-          ttsService.speak("Bạn đã đến điểm đích an toàn!");
+          speakGuide("Bạn đã đến điểm đích an toàn!");
           return;
         }
 
@@ -257,6 +276,7 @@ export default function App() {
         setBearing((deg + 360) % 360);
         const dynamicSpeed = Math.round(speedBase + (Math.sin(currentCoordIdx) * 8));
         setCurrentSpeed(dynamicSpeed);
+        setEtaClockMs(Date.now());
 
         // Pan map cùng với xe
         if (mapInstance) {
@@ -275,10 +295,12 @@ export default function App() {
             const d = GPXService.getHaversineKm(nextPt, [cam.lat, cam.lng]);
             return d < 0.25; // Trong bán kính 250m
           });
-          if (nearCam && !activeCamera) {
+          if (nearCam && activeCameraRef.current?.id !== nearCam.id) {
+            activeCameraRef.current = nearCam;
             setActiveCamera(nearCam);
-            ttsService.speak(`Chú ý: Phía trước có camera phạt nguội, tốc độ giới hạn ${nearCam.speedLimit} km/h`, true);
-          } else if (!nearCam && activeCamera) {
+            speakGuide(`Chú ý: Phía trước có camera phạt nguội, tốc độ giới hạn ${nearCam.speedLimit} km/h`, true);
+          } else if (!nearCam && activeCameraRef.current) {
+            activeCameraRef.current = null;
             setActiveCamera(null);
           }
         }
@@ -317,7 +339,7 @@ export default function App() {
       if (mapInstance) {
         mapInstance.flyTo([firstPt[0], firstPt[1]], 14);
       }
-      ttsService.speak(`Đã nạp cung đường: ${track.name}. Bắt đầu theo dõi track!`);
+      speakGuide(`Đã nạp cung đường: ${track.name}. Bắt đầu theo dõi track!`);
     }
   };
 
@@ -328,13 +350,13 @@ export default function App() {
         animate: true,
         duration: 1.5
       });
-      ttsService.speak(`Đang xem bản đồ ${province.name}`);
+      speakGuide(`Đang xem bản đồ ${province.name}`);
     }
   };
 
   const currentStep = routeData?.steps[currentStepIdx] || null;
   const nextStep = routeData?.steps[currentStepIdx + 1] || null;
-  const etaDate = new Date(Date.now() + (routeData?.durationMin || 15) * 60000);
+  const etaDate = new Date(etaClockMs + (routeData?.durationMin || 15) * 60000);
   const etaTime = `${etaDate.getHours()}:${etaDate.getMinutes().toString().padStart(2, "0")}`;
 
   return (
@@ -385,7 +407,7 @@ export default function App() {
           speedLimit={activeCamera ? activeCamera.speedLimit : 50}
           isMuted={isVoiceMuted}
           onToggleMute={() => setIsVoiceMuted(ttsService.toggleMute())}
-          onRepeatVoice={() => currentStep && ttsService.speak(currentStep.instruction)}
+          onRepeatVoice={() => currentStep && speakGuide(currentStep.instruction)}
           onStopNavigation={handleStopNavigation}
           isSimulating={isSimulating}
           onToggleSimulation={handleToggleSimulation}
@@ -398,12 +420,18 @@ export default function App() {
         currentSpeed={currentSpeed}
         speedLimit={activeCamera ? activeCamera.speedLimit : 50}
         altitude={altitude}
+        alertEnabled={speedLimitAlertEnabled}
       />
 
       {/* Ghi lại hành trình GPS (Trip Recording) */}
       <TripRecorder
         isRecording={isRecordingTrip}
-        onToggleRecord={setIsRecordingTrip}
+        isPaused={isRecordingPaused}
+        onTogglePause={setIsRecordingPaused}
+        onToggleRecord={(val) => {
+          setIsRecordingTrip(val);
+          if (!val) setIsRecordingPaused(false);
+        }}
         recordedPoints={recordedPoints}
         onClearPoints={() => setRecordedPoints([])}
       />

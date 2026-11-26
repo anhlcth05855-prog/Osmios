@@ -11,7 +11,6 @@ import {
   VolumeX, 
   X, 
   Camera, 
-  AlertTriangle,
   Play,
   Pause
 } from "lucide-react";

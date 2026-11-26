@@ -4,9 +4,7 @@ import {
   BookOpen, 
   MapPin, 
   Navigation, 
-  Sparkles, 
-  Info, 
-  ExternalLink 
+  Sparkles 
 } from "lucide-react";
 import { ENCYCLOPEDIA_DATA } from "../data/vietnamGeoData.js";
 

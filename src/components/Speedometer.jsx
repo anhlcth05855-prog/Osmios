@@ -1,8 +1,8 @@
 import React from "react";
 import { AlertCircle, Mountain } from "lucide-react";
 
-export function Speedometer({ currentSpeed = 0, speedLimit = 50, altitude = 15 }) {
-  const isOverSpeed = speedLimit && currentSpeed > speedLimit;
+export function Speedometer({ currentSpeed = 0, speedLimit = 50, altitude = 15, alertEnabled = true }) {
+  const isOverSpeed = Boolean(alertEnabled && speedLimit && currentSpeed > speedLimit);
 
   return (
     <div className={`speedometer-widget ${isOverSpeed ? "speed-warning animate-bounce-subtle" : ""}`}>

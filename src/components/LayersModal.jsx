@@ -1,6 +1,6 @@
 import React from "react";
-import { X, Layers, Eye, Mountain, Sliders, Check, Anchor } from "lucide-react";
-import { MAP_STYLES, OVERLAYS } from "../constants/mapStyles.js";
+import { X, Layers, Mountain, Sliders, Check, Anchor } from "lucide-react";
+import { MAP_STYLES } from "../constants/mapStyles.js";
 
 export function LayersModal({
   isOpen,

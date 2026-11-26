@@ -8,40 +8,57 @@ export class RoutingService {
    */
   static async calculateRoute(start, end, profile = "motorbike", avoidOptions = {}) {
     const osrmProfile = profile === "walking" ? "foot" : profile === "bicycle" ? "bike" : "driving";
-    const url = `https://router.project-osrm.org/route/v1/${osrmProfile}/${start[1]},${start[0]};${end[1]},${end[0]}?overview=full&geometries=geojson&steps=true`;
+    const excludes = [];
+    if (osrmProfile === "driving") {
+      if (avoidOptions.avoidHighways) excludes.push("motorway");
+      if (avoidOptions.avoidTolls) excludes.push("toll");
+      if (avoidOptions.avoidFerries) excludes.push("ferry");
+    }
+    const excludeQuery = excludes.length > 0 ? `&exclude=${excludes.join(",")}` : "";
+    const baseUrl = `https://router.project-osrm.org/route/v1/${osrmProfile}/${start[1]},${start[0]};${end[1]},${end[0]}?overview=full&geometries=geojson&steps=true`;
 
-    try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 6000);
+    for (const url of excludeQuery ? [baseUrl + excludeQuery, baseUrl] : [baseUrl]) {
+      try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 6000);
 
-      const res = await fetch(url, { signal: controller.signal });
-      clearTimeout(timeoutId);
+        const res = await fetch(url, { signal: controller.signal });
+        clearTimeout(timeoutId);
 
-      if (res.ok) {
-        const json = await res.json();
-        if (json.routes && json.routes.length > 0) {
-          return this.processOSRMResult(json.routes[0], start, end, profile, avoidOptions);
+        if (res.ok) {
+          const json = await res.json();
+          if (json.routes && json.routes.length > 0) {
+            return this.processOSRMResult(json.routes[0], start, end, profile, avoidOptions);
+          }
         }
+      } catch {
+        // Fallback to next URL or offline synthetic routing
       }
-    } catch {
-      // Fallback offline synthetic routing
     }
 
     return this.generateOfflineRoute(start, end, profile, avoidOptions);
   }
 
-  static processOSRMResult(route, start, end, profile, avoidOptions) {
+  static processOSRMResult(route, _start, _end, profile, avoidOptions = {}) {
     const coords = route.geometry.coordinates.map(([lng, lat]) => [lat, lng]);
     let distanceM = route.distance;
     let durationS = route.duration;
 
-    // Hiệu chỉnh tốc độ theo xe máy ở Việt Nam (OSRM thường tính theo car)
+    // Hiệu chỉnh tốc độ theo phương tiện và tùy chọn tránh đường ở Việt Nam
     if (profile === "motorbike") {
       durationS = Math.round(durationS * 0.9);
     } else if (profile === "bicycle") {
       durationS = Math.round((distanceM / 1000) / 16 * 3600);
     } else if (profile === "walking") {
       durationS = Math.round((distanceM / 1000) / 4.8 * 3600);
+    } else if (profile === "offroad") {
+      durationS = Math.round((distanceM / 1000) / 30 * 3600);
+    } else if (profile === "boat") {
+      durationS = Math.round((distanceM / 1000) / 22 * 3600);
+    }
+
+    if (avoidOptions.avoidUnpaved) {
+      durationS = Math.round(durationS * 0.98);
     }
 
     const steps = (route.legs[0]?.steps || []).map((step, idx) => {
@@ -76,17 +93,23 @@ export class RoutingService {
     };
   }
 
-  static generateOfflineRoute(start, end, profile, avoidOptions) {
+  static generateOfflineRoute(start, end, profile, avoidOptions = {}) {
     // Thuật toán nội suy đường offline thực tế mô phỏng khúc cua
     const [lat1, lng1] = start;
     const [lat2, lng2] = end;
     const dLat = lat2 - lat1;
     const dLng = lng2 - lng1;
 
-    // Ước tính khoảng cách đường chim bay * 1.35 hệ số uốn lượn đường sá đô thị
+    // Ước tính khoảng cách đường chim bay * hệ số uốn lượn đường sá đô thị
+    const detourFactor = 1.32 + (avoidOptions.avoidHighways ? 0.08 : 0) + (avoidOptions.avoidTolls ? 0.05 : 0);
     const straightKm = this.getHaversineKm(start, end);
-    const distanceKm = +(straightKm * 1.32).toFixed(2);
-    const speedKmH = profile === "car" ? 45 : profile === "motorbike" ? 38 : profile === "bicycle" ? 15 : 4.5;
+    const distanceKm = +(straightKm * detourFactor).toFixed(2);
+    const speedKmH =
+      profile === "car" ? 45 :
+      profile === "motorbike" ? 38 :
+      profile === "offroad" ? 28 :
+      profile === "boat" ? 22 :
+      profile === "bicycle" ? 15 : 4.5;
     const durationMin = Math.max(2, Math.round((distanceKm / speedKmH) * 60));
 
     // Tạo các điểm uốn khúc trung gian

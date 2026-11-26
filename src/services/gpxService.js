@@ -88,12 +88,27 @@ ${trkptsXml}    </trkseg>
     };
   }
 
-  static downloadGPXFile(filename, gpxContent) {
+  static downloadGPXFile(prefixOrFilename, gpxContent) {
+    const baseName = prefixOrFilename || `OsmAnd_Track_${Date.now()}`;
+    const safeName = baseName.endsWith(".gpx") ? baseName : `${baseName}_${Date.now()}.gpx`;
     const blob = new Blob([gpxContent], { type: "application/gpx+xml;charset=utf-8" });
+
+    if (typeof navigator !== "undefined" && typeof File !== "undefined" && navigator.canShare) {
+      try {
+        const file = new File([blob], safeName, { type: "application/gpx+xml" });
+        if (navigator.canShare({ files: [file] })) {
+          navigator.share({ files: [file], title: safeName }).catch(() => {});
+          return;
+        }
+      } catch {
+        // Fallback to anchor download
+      }
+    }
+
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = filename.endsWith(".gpx") ? filename : `${filename}.gpx`;
+    link.download = safeName;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

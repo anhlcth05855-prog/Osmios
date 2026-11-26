@@ -7,7 +7,6 @@ import {
   Search, 
   HardDrive, 
   MapPin, 
-  Layers, 
   AlertCircle,
   RefreshCw
 } from "lucide-react";
@@ -21,17 +20,18 @@ export function OfflineManagerModal({ isOpen, onClose, onSelectProvinceOnMap }) 
   const [downloadProgressMap, setDownloadProgressMap] = useState({});
 
   useEffect(() => {
-    if (isOpen) {
-      loadData();
-    }
+    if (!isOpen) return;
+    let cancelled = false;
+    ProvinceService.loadProvinces().then((data) => {
+      if (!cancelled) {
+        setProvinces(data);
+        setLoading(false);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [isOpen]);
-
-  const loadData = async () => {
-    setLoading(true);
-    const data = await ProvinceService.loadProvinces();
-    setProvinces(data);
-    setLoading(false);
-  };
 
   const handleDownload = async (province) => {
     const code = province.code;

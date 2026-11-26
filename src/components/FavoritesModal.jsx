@@ -10,8 +10,7 @@ import {
   Car, 
   Plus, 
   Trash2, 
-  Navigation, 
-  Folder 
+  Navigation 
 } from "lucide-react";
 
 const ICON_OPTIONS = [

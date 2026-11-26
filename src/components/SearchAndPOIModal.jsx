@@ -128,8 +128,8 @@ export function SearchAndPOIModal({
                 <X size={16} />
               </button>
             )}
-            <button className="search-action-btn" onClick={handleOnlineSearch}>
-              <span>Tìm kiếm</span>
+            <button className="search-action-btn" onClick={handleOnlineSearch} disabled={isSearchingOnline}>
+              <span>{isSearchingOnline ? "Đang tìm..." : "Tìm kiếm"}</span>
             </button>
           </div>
 

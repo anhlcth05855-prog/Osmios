@@ -11,8 +11,7 @@ import {
   BookOpen, 
   Settings, 
   Plus, 
-  Minus,
-  Navigation
+  Minus
 } from "lucide-react";
 
 export function ControlButtons({

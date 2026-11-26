@@ -47,9 +47,9 @@ export function ElevationChart({ data, onHoverCoord }) {
 
   const areaD = `${pathD} L ${points[points.length - 1].x.toFixed(1)} ${height - padding.bottom} L ${padding.left} ${height - padding.bottom} Z`;
 
-  const handleMouseMove = (e) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const mouseX = ((e.clientX - rect.left) / rect.width) * width;
+  const updateHoverAtClientX = (clientX, targetEl) => {
+    const rect = targetEl.getBoundingClientRect();
+    const mouseX = ((clientX - rect.left) / rect.width) * width;
     let closestIdx = 0;
     let minDiff = Infinity;
     points.forEach((p, idx) => {
@@ -63,6 +63,16 @@ export function ElevationChart({ data, onHoverCoord }) {
     if (onHoverCoord && data[closestIdx]) {
       const coord = data[closestIdx].coord || [data[closestIdx][0], data[closestIdx][1]];
       onHoverCoord(coord);
+    }
+  };
+
+  const handleMouseMove = (e) => {
+    updateHoverAtClientX(e.clientX, e.currentTarget);
+  };
+
+  const handleTouchMove = (e) => {
+    if (e.touches && e.touches.length > 0) {
+      updateHoverAtClientX(e.touches[0].clientX, e.currentTarget);
     }
   };
 
@@ -93,7 +103,14 @@ export function ElevationChart({ data, onHoverCoord }) {
         </div>
       </div>
 
-      <div className="svg-chart-wrapper" onMouseMove={handleMouseMove} onMouseLeave={handleMouseLeave}>
+      <div
+        className="svg-chart-wrapper"
+        onMouseMove={handleMouseMove}
+        onMouseLeave={handleMouseLeave}
+        onTouchStart={handleTouchMove}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleMouseLeave}
+      >
         <svg viewBox={`0 0 ${width} ${height}`} className="elevation-svg">
           <defs>
             <linearGradient id="eleGradient" x1="0" y1="0" x2="0" y2="1">

@@ -2,28 +2,31 @@ name: Build OsmAnd iOS (.ipa)
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, dev ]
   pull_request:
-    branches: [ main, master ]
+    branches: [ main, master, dev ]
   workflow_dispatch:
 
 jobs:
   build:
     name: Build OsmAnd iOS App (.ipa)
-    runs-on: macos-14
+    runs-on: macos-26
 
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
+      - name: Setup Node.js 22 LTS
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: '22'
           cache: 'npm'
 
       - name: Install Dependencies
-        run: npm install
+        run: npm ci || npm install
+
+      - name: Lint Source Code
+        run: npm run lint
 
       - name: Build Web Application
         run: npm run build
@@ -31,34 +34,61 @@ jobs:
       - name: Sync Capacitor iOS
         run: npx cap sync ios
 
-      - name: Select Xcode Version
+      - name: Select Latest Stable Xcode
         run: |
-          sudo xcode-select -s /Applications/Xcode_15.4.app/Contents/Developer
+          ls -d /Applications/Xcode*.app || true
+          LATEST_XCODE=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -v -i -E "beta|rc" | sort -V | tail -n 1 || true)
+          if [ -n "$LATEST_XCODE" ] && [ -d "$LATEST_XCODE/Contents/Developer" ]; then
+            echo "Selecting Xcode: $LATEST_XCODE"
+            sudo xcode-select -s "$LATEST_XCODE/Contents/Developer"
+          fi
           xcodebuild -version
           xcodebuild -list -project ios/App/App.xcodeproj
 
+      - name: Resolve Swift Package Dependencies
+        run: |
+          xcodebuild -resolvePackageDependencies \
+            -project ios/App/App.xcodeproj \
+            -scheme App
+
       - name: Build iOS App (.app)
         run: |
+          set -o pipefail
           xcodebuild clean build \
             -project ios/App/App.xcodeproj \
             -scheme App \
             -configuration Release \
+            -sdk iphoneos \
             -destination "generic/platform=iOS" \
             -derivedDataPath build/DerivedData \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_STYLE=Manual \
+            DEVELOPMENT_TEAM="" \
             CODE_SIGN_IDENTITY="" \
-            AD_HOC_CODE_SIGNING_ALLOWED=YES \
-            2>&1 | tee xcodebuild.log || (echo "=== BUILD LOG ERROR TAIL ===" && tail -n 100 xcodebuild.log && exit 1)
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            2>&1 | tee xcodebuild.log || {
+              echo "=== BUILD LOG ERROR TAIL ==="
+              tail -n 120 xcodebuild.log
+              exit 1
+            }
 
-      - name: Package into .ipa
+      - name: Package & Ad-hoc Sign .ipa
         run: |
+          rm -rf build/Payload build/OsmAnd-Vietnam.ipa
           mkdir -p build/Payload
-          APP_PATH=$(find build/DerivedData -name "App.app" -type d | head -n 1)
+          APP_PATH="build/DerivedData/Build/Products/Release-iphoneos/App.app"
+          if [ ! -d "$APP_PATH" ]; then
+            APP_PATH=$(find build/DerivedData -path "*/Release-iphoneos/App.app" -type d | head -n 1)
+          fi
+          if [ -z "$APP_PATH" ] || [ ! -d "$APP_PATH" ]; then
+            echo "Error: Built App.app not found!"
+            exit 1
+          fi
           echo "Found app at: $APP_PATH"
-          cp -R "$APP_PATH" build/Payload/
+          cp -R "$APP_PATH" build/Payload/App.app
+          codesign --force --deep --sign - build/Payload/App.app
           cd build
-          zip -r OsmAnd-Vietnam.ipa Payload
+          zip -qry OsmAnd-Vietnam.ipa Payload
           ls -lh OsmAnd-Vietnam.ipa
 
       - name: Upload .ipa to GitHub Artifacts
