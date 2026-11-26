@@ -3,7 +3,7 @@
   "appName": "OsmAnd Vietnam",
   "webDir": "dist",
   "ios": {
-    "contentInset": "always",
+    "contentInset": "never",
     "allowsLinkPreview": false,
     "scrollEnabled": false,
     "backgroundColor": "#0f172a",

@@ -18,6 +18,7 @@ import { RoutingService } from "./services/routingService.js";
 import { ttsService } from "./services/ttsService.js";
 import { SAMPLE_POIS, SPEED_CAMERAS } from "./data/vietnamGeoData.js";
 import { GPXService } from "./services/gpxService.js";
+import { nativeBridge } from "./services/nativeBridge.js";
 
 export default function App() {
   // Bản đồ & Vị trí người dùng
@@ -97,7 +98,16 @@ export default function App() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
   const hasAutoCenteredRef = useRef(false);
+  const isSimulatingRef = useRef(isSimulating);
+  const isRecordingTripRef = useRef(isRecordingTrip);
+  const isRecordingPausedRef = useRef(isRecordingPaused);
   const [locationToast, setLocationToast] = useState("");
+
+  useEffect(() => {
+    isSimulatingRef.current = isSimulating;
+    isRecordingTripRef.current = isRecordingTrip;
+    isRecordingPausedRef.current = isRecordingPaused;
+  }, [isSimulating, isRecordingTrip, isRecordingPaused]);
 
   const speakGuide = useCallback((text, isWarning = false) => {
     if (voiceEnabled && !isVoiceMuted) {
@@ -119,6 +129,70 @@ export default function App() {
       setTimeout(() => setLocationToast(""), 3500);
     }
   }, [mapInstance]);
+
+  // Giữ màn hình sáng và bật GPS nền native iOS khi đang dẫn đường hoặc ghi GPX
+  useEffect(() => {
+    const active = isNavigating || isRecordingTrip;
+    nativeBridge.setKeepAwake(active);
+    nativeBridge.setBackgroundTracking(active);
+    return () => {
+      nativeBridge.setKeepAwake(false);
+      nativeBridge.setBackgroundTracking(false);
+    };
+  }, [isNavigating, isRecordingTrip]);
+
+  // Lắng nghe dữ liệu GPS & file GPX từ Native iOS Swift bridge
+  useEffect(() => {
+    const handleNativeLocation = (event) => {
+      const detail = event.detail;
+      if (!detail || isSimulatingRef.current) return;
+
+      const { lat, lng, speed = 0, altitude: alt = 18, heading = 0 } = detail;
+      setUserLocation([lat, lng]);
+      setCurrentSpeed(speed);
+      setAltitude(alt);
+      if (heading) setBearing(heading);
+
+      if (!hasAutoCenteredRef.current) {
+        hasAutoCenteredRef.current = true;
+        centerOnUser(lat, lng, 16, "📍 Đã định vị GPS chính xác");
+      }
+
+      if (isRecordingTripRef.current && !isRecordingPausedRef.current) {
+        setRecordedPoints(prev => [...prev, { lat, lng, ele: alt, time: new Date().toISOString() }]);
+      }
+    };
+
+    const handleNativeOpenGPX = (event) => {
+      const content = event.detail?.content;
+      if (!content) return;
+      try {
+        const parsedTrack = GPXService.parseGPX(content);
+        if (parsedTrack?.coordinates?.length > 0) {
+          setActiveTrack(parsedTrack);
+          const firstPt = parsedTrack.coordinates[0];
+          if (mapInstance) {
+            mapInstance.flyTo([firstPt[0], firstPt[1]], 14);
+          }
+          setLocationToast(`📂 Đã mở track: ${parsedTrack.name}`);
+          setTimeout(() => setLocationToast(""), 3500);
+        }
+      } catch {
+        // Ignore malformed GPX file
+      }
+    };
+
+    window.addEventListener("osmNativeLocation", handleNativeLocation);
+    window.addEventListener("osmNativeOpenGPX", handleNativeOpenGPX);
+    if (nativeBridge.isAvailable()) {
+      nativeBridge.requestLocation();
+    }
+
+    return () => {
+      window.removeEventListener("osmNativeLocation", handleNativeLocation);
+      window.removeEventListener("osmNativeOpenGPX", handleNativeOpenGPX);
+    };
+  }, [centerOnUser, mapInstance]);
 
   // Tự động định vị ngay khi khởi động ứng dụng
   useEffect(() => {

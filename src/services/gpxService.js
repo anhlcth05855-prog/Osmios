@@ -1,3 +1,5 @@
+import { nativeBridge } from "./nativeBridge.js";
+
 export class GPXService {
   /**
    * Chuyển đổi mảng tọa độ thành file GPX chuẩn
@@ -91,6 +93,12 @@ ${trkptsXml}    </trkseg>
   static downloadGPXFile(prefixOrFilename, gpxContent) {
     const baseName = prefixOrFilename || `OsmAnd_Track_${Date.now()}`;
     const safeName = baseName.endsWith(".gpx") ? baseName : `${baseName}_${Date.now()}.gpx`;
+
+    if (nativeBridge.isAvailable()) {
+      nativeBridge.exportGPX(safeName, gpxContent);
+      return;
+    }
+
     const blob = new Blob([gpxContent], { type: "application/gpx+xml;charset=utf-8" });
 
     if (typeof navigator !== "undefined" && typeof File !== "undefined" && navigator.canShare) {

@@ -1,3 +1,5 @@
+import { nativeBridge } from "./nativeBridge.js";
+
 class TTSService {
   constructor() {
     this.isMuted = false;
@@ -66,6 +68,13 @@ class TTSService {
     if (this.isMuted) return;
     this.playNavChime(isWarning ? "warning" : "turn");
 
+    if (nativeBridge.isAvailable()) {
+      setTimeout(() => {
+        nativeBridge.speak(text, this.rate);
+      }, 150);
+      return;
+    }
+
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
     window.speechSynthesis.cancel();
 
@@ -86,6 +95,9 @@ class TTSService {
   }
 
   stop() {
+    if (nativeBridge.isAvailable()) {
+      nativeBridge.stopSpeak();
+    }
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
