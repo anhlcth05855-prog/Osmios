@@ -71,7 +71,6 @@ class MainViewController: CAPBridgeViewController {
     private func configureWebView() {
         guard let webView = webView else { return }
 
-        webView.isOpaque = false
         webView.backgroundColor = Self.darkThemeColor
         webView.scrollView.backgroundColor = Self.darkThemeColor
         webView.scrollView.contentInsetAdjustmentBehavior = .never

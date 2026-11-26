@@ -71,6 +71,25 @@ html, body, #root {
   background-color: #1e293b;
 }
 
+/* Fix iOS Safari / WKWebView tile clipping & mix-blend-mode compositing bugs */
+.leaflet-container {
+  isolation: isolate;
+  -webkit-transform: translate3d(0, 0, 0);
+  transform: translate3d(0, 0, 0);
+  background-color: #1e293b;
+}
+
+.leaflet-container img.leaflet-tile {
+  mix-blend-mode: normal !important;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+.leaflet-safari .leaflet-tile-container {
+  width: auto !important;
+  height: auto !important;
+}
+
 .planner-map-watermark {
   position: absolute;
   top: 70px;

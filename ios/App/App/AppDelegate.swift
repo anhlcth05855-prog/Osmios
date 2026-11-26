@@ -11,6 +11,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
     ) -> Bool {
+        configureURLCache()
         configureAudioSession()
         return true
     }
@@ -66,6 +67,16 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         )
         config.delegateClass = SceneDelegate.self
         return config
+    }
+
+    private func configureURLCache() {
+        let memoryCapacity = 64 * 1024 * 1024 // 64 MB
+        let diskCapacity = 512 * 1024 * 1024 // 512 MB
+        URLCache.shared = URLCache(
+            memoryCapacity: memoryCapacity,
+            diskCapacity: diskCapacity,
+            directory: nil
+        )
     }
 
     private func configureAudioSession() {

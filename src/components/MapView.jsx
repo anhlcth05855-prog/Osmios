@@ -23,7 +23,6 @@ export function MapView({
   targetDestination,
   onMapReady,
   cartoApiKey,
-  onUserLocationFound,
   seamarksEnabled
 }) {
   const mapContainerRef = useRef(null);
@@ -43,7 +42,6 @@ export function MapView({
   const hoverMarkerRef = useRef(null);
   const destMarkerRef = useRef(null);
   const onMapClickRef = useRef(onMapClick);
-  const onUserLocationFoundRef = useRef(onUserLocationFound);
   const onSelectPOIRef = useRef(onSelectPOI);
   const onSelectCameraRef = useRef(onSelectCamera);
   const onMapReadyRef = useRef(onMapReady);
@@ -51,36 +49,45 @@ export function MapView({
 
   useEffect(() => {
     onMapClickRef.current = onMapClick;
-    onUserLocationFoundRef.current = onUserLocationFound;
     onSelectPOIRef.current = onSelectPOI;
     onSelectCameraRef.current = onSelectCamera;
     onMapReadyRef.current = onMapReady;
-  }, [onMapClick, onUserLocationFound, onSelectPOI, onSelectCamera, onMapReady]);
+  }, [onMapClick, onSelectPOI, onSelectCamera, onMapReady]);
 
-  // Khởi tạo Leaflet Map
+  // Khởi tạo Leaflet Map (tối ưu cho iOS WKWebView: tắt fadeAnimation, zoomSnap nguyên, Canvas renderer)
   useEffect(() => {
-    if (!mapContainerRef.current || mapInstanceRef.current) return;
+    const container = mapContainerRef.current;
+    if (!container || mapInstanceRef.current) return;
 
     const initialPos = initialUserLocationRef.current || [21.028511, 105.854167];
-    const map = L.map(mapContainerRef.current, {
+    const map = L.map(container, {
       center: initialPos,
       zoom: 15,
       zoomControl: false,
-      attributionControl: false
+      attributionControl: false,
+      zoomSnap: 1,
+      zoomDelta: 1,
+      fadeAnimation: false,
+      preferCanvas: true
     });
 
     mapInstanceRef.current = map;
     if (onMapReadyRef.current) onMapReadyRef.current(map);
 
-    // Kích hoạt định vị thiết bị ngay khi load bản đồ
-    map.locate({ setView: true, maxZoom: 16, enableHighAccuracy: true });
-
-    map.on("locationfound", (e) => {
-      hasAutoCenteredRef.current = true;
-      if (onUserLocationFoundRef.current) {
-        onUserLocationFoundRef.current([e.latlng.lat, e.latlng.lng]);
+    // Đảm bảo Leaflet luôn cập nhật đúng kích thước viewport trên iOS WKWebView
+    const syncMapSize = () => {
+      if (mapInstanceRef.current) {
+        mapInstanceRef.current.invalidateSize({ animate: false });
       }
-    });
+    };
+    const rafId = requestAnimationFrame(syncMapSize);
+    const timerId = setTimeout(syncMapSize, 180);
+
+    let resizeObserver = null;
+    if (typeof ResizeObserver !== "undefined") {
+      resizeObserver = new ResizeObserver(syncMapSize);
+      resizeObserver.observe(container);
+    }
 
     // Xử lý sự kiện click trên bản đồ (luôn dùng callback mới nhất qua ref)
     map.on("click", (e) => {
@@ -90,12 +97,15 @@ export function MapView({
     });
 
     return () => {
+      cancelAnimationFrame(rafId);
+      clearTimeout(timerId);
+      if (resizeObserver) resizeObserver.disconnect();
       map.remove();
       mapInstanceRef.current = null;
     };
   }, []);
 
-  // Cập nhật Base Layer theo Style
+  // Cập nhật Base Layer theo Style (kèm retry & fallback Esri khi OSM bị rate-limit trên iOS)
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map) return;
@@ -113,7 +123,30 @@ export function MapView({
     const layer = L.tileLayer(tileUrl, {
       maxZoom: style.maxZoom || 19,
       subdomains: style.subdomains || "abc",
-      className: style.isDarkFilter ? "dark-tile-filter" : ""
+      className: style.isDarkFilter ? "dark-tile-filter" : "",
+      keepBuffer: 4,
+      updateWhenIdle: false,
+      updateWhenZooming: false,
+      detectRetina: false
+    });
+
+    layer.on("tileerror", (event) => {
+      const tile = event.tile;
+      const coords = event.coords;
+      if (!tile || !coords) return;
+
+      const stage = Number(tile.dataset.retryStage || "0");
+      if (stage === 0) {
+        tile.dataset.retryStage = "1";
+        setTimeout(() => {
+          tile.src = `https://a.basemaps.cartocdn.com/rastertiles/voyager/${coords.z}/${coords.x}/${coords.y}.png`;
+        }, 120);
+      } else if (stage === 1) {
+        tile.dataset.retryStage = "2";
+        setTimeout(() => {
+          tile.src = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/${coords.z}/${coords.y}/${coords.x}`;
+        }, 200);
+      }
     });
 
     layer.addTo(map);
